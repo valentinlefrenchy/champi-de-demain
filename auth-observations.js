@@ -36,6 +36,10 @@ const latitudeInput = document.getElementById("lat");
 const longitudeInput = document.getElementById("lng");
 
 const photoInput = document.getElementById("photo");
+const extraPhotoInputs = [
+  { input: document.getElementById("photo-under"), view: "underside" },
+  { input: document.getElementById("photo-base"), view: "stem_base" }
+];
 const photoPreview = document.getElementById("preview");
 
 const observationStatus = document.getElementById("obs-status");
@@ -209,47 +213,26 @@ async function updateAuthUI() {
 // PHOTO
 // ------------------------------------------
 
-photoInput?.addEventListener("change", () => {
-  const file = photoInput.files?.[0];
-
-  if (!file) {
-    if (photoPreview) {
-      photoPreview.innerHTML = "";
+function previewSelectedPhotos() {
+  if (!photoPreview) return;
+  photoPreview.replaceChildren();
+  const files = [photoInput?.files?.[0], ...extraPhotoInputs.map(x => x.input?.files?.[0])].filter(Boolean);
+  for (const file of files) {
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+      showMessage(observationStatus, "Chaque photo doit être une image de moins de 10 Mo.");
+      continue;
     }
-
-    return;
-  }
-
-  if (!file.type.startsWith("image/")) {
-    showMessage(observationStatus, "Veuillez sélectionner une image.");
-    photoInput.value = "";
-    return;
-  }
-
-  if (file.size > 10 * 1024 * 1024) {
-    showMessage(
-      observationStatus,
-      "La photo doit faire moins de 10 Mo."
-    );
-
-    photoInput.value = "";
-    return;
-  }
-
-  if (photoPreview) {
-    photoPreview.innerHTML = "";
-
     const image = document.createElement("img");
-
     image.src = URL.createObjectURL(file);
-    image.alt = "Photo de l'observation";
-
+    image.alt = "Aperçu d’une photo du champignon";
     image.style.maxWidth = "100%";
     image.style.borderRadius = "12px";
-
+    image.onload = () => URL.revokeObjectURL(image.src);
     photoPreview.appendChild(image);
   }
-});
+}
+photoInput?.addEventListener("change", previewSelectedPhotos);
+extraPhotoInputs.forEach(({input}) => input?.addEventListener("change", previewSelectedPhotos));
 
 // ------------------------------------------
 // UPLOAD PHOTO SUPABASE
@@ -275,6 +258,26 @@ async function uploadPhoto(file, userId) {
   }
 
   return data.path;
+}
+
+async function uploadObservationPhotos(observationId, userId) {
+  const files = [
+    { file: photoInput?.files?.[0], view: "top" },
+    ...extraPhotoInputs.map(x => ({ file: x.input?.files?.[0], view: x.view }))
+  ].filter(x => x.file);
+  for (const item of files) {
+    if (!item.file.type.startsWith("image/") || item.file.size > 10 * 1024 * 1024) {
+      throw new Error("Chaque photo doit être une image de moins de 10 Mo.");
+    }
+    const path = await uploadPhoto(item.file, userId);
+    const { error } = await supabase.from("observation_photos").insert({
+      observation_id: observationId,
+      user_id: userId,
+      photo_path: path,
+      view_type: item.view
+    });
+    if (error) throw error;
+  }
 }
 
 // ------------------------------------------
@@ -351,13 +354,17 @@ async function submitObservation(event) {
       photo_path: photoPath
     };
 
-    const { error } = await supabase
+    const { data: savedObservation, error } = await supabase
       .from("observations")
-      .insert(observation);
+      .insert(observation)
+      .select("id")
+      .single();
 
     if (error) {
       throw error;
     }
+
+    await uploadObservationPhotos(savedObservation.id, user.id);
 
     showMessage(
       observationStatus,
@@ -372,6 +379,7 @@ async function submitObservation(event) {
     if (photoPreview) {
       photoPreview.innerHTML = "";
     }
+    extraPhotoInputs.forEach(({input}) => { if (input) input.value = ""; });
 
     await loadMyObservations();
 
@@ -535,6 +543,40 @@ observationForm?.addEventListener(
   submitObservation
 );
 
+
+// ------------------------------------------
+// AIDE GUIDEE A L'IDENTIFICATION
+// ------------------------------------------
+const identificationButton = document.getElementById("build-identification");
+identificationButton?.addEventListener("click", () => {
+  const labels = {
+    "id-shape": "Forme",
+    "id-underside": "Dessous du chapeau",
+    "id-ring": "Anneau",
+    "id-volva": "Volve à la base",
+    "id-wood": "Support",
+    "id-trees": "Arbres proches",
+    "id-smell": "Odeur"
+  };
+  const values = {};
+  for (const [id,label] of Object.entries(labels)) {
+    const el = document.getElementById(id);
+    if (el) values[label] = el.options[el.selectedIndex]?.text || "Non renseigné";
+  }
+  const notes = document.getElementById("id-notes")?.value.trim();
+  const report = [
+    "AIDE GUIDEE — OBSERVATIONS NON DIAGNOSTIQUES",
+    ...Object.entries(values).map(([k,v]) => k + " : " + v),
+    notes ? "Autres observations : " + notes : ""
+  ].filter(Boolean).join("\n");
+  const description = document.getElementById("description");
+  if (description) {
+    description.value = [description.value.trim(), report].filter(Boolean).join("\n\n");
+    description.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  const result = document.getElementById("identification-result");
+  if (result) result.textContent = "Compte rendu ajouté à la description de votre observation. Aucune espèce ni comestibilité n’est confirmée : faites vérifier le spécimen par un spécialiste.";
+});
 
 // ------------------------------------------
 // INITIALISATION
