@@ -198,6 +198,10 @@ async function updateAuthUI() {
       observationsStatus,
       "Connectez-vous pour retrouver vos observations."
     );
+    showMessage(
+      authStatus,
+      "Connectez-vous ou créez un compte pour enregistrer vos découvertes."
+    );
   }
 }
 
@@ -508,60 +512,6 @@ function renderMyObservations(observations) {
 }
 
 // ------------------------------------------
-// GPS
-// ------------------------------------------
-
-function getGPS() {
-  if (!navigator.geolocation) {
-    showMessage(
-      observationStatus,
-      "La géolocalisation n'est pas disponible."
-    );
-
-    return;
-  }
-
-  showMessage(
-    observationStatus,
-    "Recherche de votre position..."
-  );
-
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      if (latitudeInput) {
-        latitudeInput.value =
-          position.coords.latitude;
-      }
-
-      if (longitudeInput) {
-        longitudeInput.value =
-          position.coords.longitude;
-      }
-
-      showMessage(
-        observationStatus,
-        "Position GPS enregistrée."
-      );
-    },
-
-    error => {
-      showMessage(
-        observationStatus,
-        "Impossible d'obtenir votre position GPS."
-      );
-
-      console.error(error);
-    },
-
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 0
-    }
-  );
-}
-
-// ------------------------------------------
 // EVENEMENTS
 // ------------------------------------------
 
@@ -585,9 +535,6 @@ observationForm?.addEventListener(
   submitObservation
 );
 
-document
-  .getElementById("obs-geolocate")
-  ?.addEventListener("click", getGPS);
 
 // ------------------------------------------
 // INITIALISATION
