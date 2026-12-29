@@ -1,274 +1,162 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>Champi de Demain 🍄</title>
-
-  <meta name="description" content="Explorez les champignons, observez la nature et partagez vos découvertes avec Champi de Demain.">
-
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f5f4ed;
-      color: #243329;
-    }
-
-    header {
-      background: #193c2b;
-      color: white;
-      padding: 30px 20px;
-      text-align: center;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 32px;
-    }
-
-    header p {
-      margin-top: 10px;
-      opacity: 0.85;
-    }
-
-    main {
-      max-width: 1100px;
-      margin: auto;
-      padding: 20px;
-    }
-
-    .card {
-      background: white;
-      border-radius: 18px;
-      padding: 20px;
-      margin-bottom: 25px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.06);
-    }
-
-    h2 {
-      color: #193c2b;
-    }
-
-    button {
-      border: none;
-      border-radius: 12px;
-      padding: 14px 18px;
-      margin: 5px;
-      background: #285d40;
-      color: white;
-      font-size: 15px;
-      cursor: pointer;
-    }
-
-    button:hover {
-      background: #397850;
-    }
-
-    button.secondary {
-      background: #dfe9df;
-      color: #193c2b;
-    }
-
-    #community-map,
-    #obs-location-map {
-      width: 100%;
-      height: 350px;
-      border-radius: 15px;
-      overflow: hidden;
-      margin-top: 15px;
-    }
-
-    #status,
-    #obs-location-status {
-      margin-top: 15px;
-      color: #526a58;
-    }
-
-    input,
-    textarea,
-    select {
-      width: 100%;
-      padding: 12px;
-      margin: 8px 0;
-      border: 1px solid #d5ddd5;
-      border-radius: 10px;
-      font-size: 16px;
-    }
-
-    .warning {
-      background: #fff3d8;
-      border-left: 5px solid #d99c32;
-      padding: 15px;
-      border-radius: 10px;
-      margin: 20px 0;
-    }
-
-    footer {
-      text-align: center;
-      padding: 30px;
-      background: #193c2b;
-      color: white;
-    }
-
-    @media (max-width: 600px) {
-      header h1 {
-        font-size: 26px;
-      }
-
-      main {
-        padding: 12px;
-      }
-
-      .card {
-        padding: 16px;
-      }
-
-      #community-map,
-      #obs-location-map {
-        height: 300px;
-      }
-
-      button {
-        width: 100%;
-        margin: 5px 0;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#193c2b">
+<meta name="description" content="Champi de Demain : catalogue mycologique, carnet photo et observations géolocalisées des champignons en France.">
+<title>Champi de Demain — Observer, apprendre, partager</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--forest:#193c2b;--green:#285d40;--cream:#f5f4ed;--ink:#243329;--muted:#607064;--line:#dce4dc;--amber:#fff3d8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55}
+header{background:linear-gradient(135deg,#193c2b,#326348);color:#fff;padding:30px 18px;text-align:center}
+header h1{margin:0;font-size:clamp(1.9rem,5vw,2.8rem);letter-spacing:-.03em}
+header p{max-width:680px;margin:9px auto 0;color:#e5eee7}
+nav{position:sticky;top:0;z-index:500;background:#fff;border-bottom:1px solid var(--line);display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px}
+nav a{color:var(--forest);font-weight:650;text-decoration:none;padding:8px 11px;border-radius:9px}
+nav a:hover{background:#edf3ed}
+main{max-width:1050px;margin:auto;padding:20px}
+section.card{background:#fff;border:1px solid #e8ede8;border-radius:18px;padding:clamp(17px,3vw,26px);margin:0 0 20px;box-shadow:0 5px 18px #172b1c0b}
+h2{color:var(--forest);margin:0 0 10px;font-size:1.45rem}
+h3{color:var(--forest)}
+.lead{color:var(--muted);margin-top:0}
+.eyebrow{text-transform:uppercase;letter-spacing:.08em;font-size:.75rem;font-weight:800;color:#66806d;margin:0 0 7px}
+.auth-card{border:2px solid #dce8dd!important}
+.auth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.auth-panel{background:#f8faf7;border:1px solid var(--line);border-radius:14px;padding:15px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #cbd6cb;border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+button,.button-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:12px 16px;margin:5px 5px 5px 0;background:var(--green);color:#fff;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+button:hover,.button-link:hover{background:#397850}
+button.secondary{background:#e8efe8;color:var(--forest)}
+button.secondary:hover{background:#dce8dc}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #d99c32;outline-offset:2px}
+#auth-status,#obs-status,#mine-status,#community-map-status,#obs-location-status{color:var(--muted);min-height:1.5em}
+.notice{background:var(--amber);border-left:5px solid #d99c32;border-radius:10px;padding:14px;margin:14px 0}
+.catalogue-callout{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;background:#f3f7f2;border-radius:14px;padding:16px}
+.catalogue-callout p{margin:0}
+.photo-box{border:2px dashed #cbd8cc;border-radius:14px;padding:18px;background:#fbfcfa}
+#preview img{display:block;max-width:min(100%,420px);max-height:360px;object-fit:contain;border-radius:12px;margin-top:10px}
+#community-map,#obs-location-map{width:100%;height:330px;border-radius:14px;overflow:hidden;margin-top:14px}
+.map-actions{display:flex;gap:8px;flex-wrap:wrap}
+footer{text-align:center;padding:28px 18px;background:var(--forest);color:#fff}
+footer a{color:#fff}
+.small{font-size:.9rem;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:650px){main{padding:12px}.auth-grid{grid-template-columns:1fr}nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}nav a{white-space:nowrap}#community-map,#obs-location-map{height:290px}button,.button-link{width:100%;margin:5px 0}}
+</style>
 </head>
-
 <body>
-
 <header>
-  <h1>🍄 Champi de Demain</h1>
-  <p>Explorez, observez et partagez la nature</p>
+<p class="eyebrow" style="color:#d9e8dc">Le carnet mycologique participatif</p>
+<h1>🍄 Champi de Demain</h1>
+<p>Observer les champignons, apprendre à les reconnaître et partager ses découvertes sans prendre de risque.</p>
 </header>
-
-<nav aria-label="Navigation principale" style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:14px;background:#fff">
-  <a href="./index.html" style="color:#193c2b;font-weight:700;text-decoration:none;padding:8px 12px">Accueil</a>
-  <a href="./catalogue.html" style="color:#193c2b;font-weight:700;text-decoration:none;padding:8px 12px">Catalogue des champignons</a>
+<nav aria-label="Navigation principale">
+<a href="#compte">Mon compte</a><a href="#catalogue">Catalogue</a><a href="#photo">Photo</a><a href="#localisation">Enregistrer</a><a href="#cartes">Cartes</a><a href="#ressources">Ressources</a>
 </nav>
-
 <main>
-
-  <section class="card">
-    <h2>🌍 Carte des découvertes</h2>
-
-    <p>
-      Découvrez les observations partagées par la communauté
-      ou consultez votre propre carnet géographique.
-    </p>
-
-    <button id="show-public-map">
-      🌍 Carte communautaire
-    </button>
-
-    <button id="show-personal-map" class="secondary">
-      📍 Ma carte personnelle
-    </button>
-
-    <div id="community-map"></div>
-
-    <p id="community-map-status">
-      Chargement de la carte...
-    </p>
-  </section>
-
-  <section class="card">
-    <h2>📍 Localiser une observation</h2>
-
-    <p>
-      Cliquez sur la carte pour sélectionner un lieu
-      ou utilisez votre position GPS.
-    </p>
-
-    <button id="obs-geolocate">
-      📱 Utiliser ma position GPS
-    </button>
-
-    <div id="obs-location-map"></div>
-
-    <p id="obs-location-status">
-      Cliquez sur la carte pour choisir votre emplacement.
-    </p>
-
-    <input
-      type="hidden"
-      id="obs-latitude"
-    >
-
-    <input
-      type="hidden"
-      id="obs-longitude"
-    >
-  </section>
-
-<section class="card">
-  <h2>👤 Mon compte</h2>
-
-  <div id="auth">
-    <input id="email" type="email" placeholder="Adresse e-mail">
-    <input id="password" type="password" placeholder="Mot de passe">
-
-    <button id="signup" type="button">Créer un compte</button>
-    <button id="login" type="button">Se connecter</button>
-  </div>
-
-  <div id="account" hidden>
-    <p>Connecté : <strong id="account-label"></strong></p>
-    <button id="logout" type="button">Se déconnecter</button>
-  </div>
-
-  <p id="auth-status"></p>
+<section class="card auth-card" id="compte">
+<p class="eyebrow">Étape 1 · Accès personnel</p>
+<h2>👤 Bienvenue — connectez-vous ou créez votre compte</h2>
+<p class="lead">Votre compte vous permet de retrouver vos observations et de gérer leur visibilité.</p>
+<div id="auth">
+<div class="auth-grid">
+<div class="auth-panel">
+<h3>Se connecter</h3>
+<label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="vous@exemple.fr">
+<label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe">
+<button id="login" type="button">Se connecter</button>
+</div>
+<div class="auth-panel">
+<h3>Créer un compte</h3>
+<p class="small">Utilisez la même adresse e-mail et un mot de passe d’au moins 6 caractères.</p>
+<button id="signup" type="button">Créer mon compte</button>
+</div>
+</div>
+</div>
+<div id="account" hidden>
+<p>Vous êtes connecté : <strong id="account-label"></strong></p>
+<button id="logout" type="button" class="secondary">Se déconnecter</button>
+</div>
+<p id="auth-status" role="status" aria-live="polite">Connectez-vous ou créez un compte pour enregistrer vos découvertes.</p>
 </section>
 
-<section class="card">
-  <h2>📓 Ajouter une observation</h2>
-
-  <form id="observation-form">
-    <input id="date" type="date">
-    <input id="place" type="text" placeholder="Lieu (facultatif)">
-<input id="lat" type="hidden">
-<input id="lng" type="hidden">
-    <textarea id="description"
-      placeholder="Décrivez votre observation"
-      rows="4"></textarea>
-
-    <select id="visibility">
-      <option value="private">🔒 Privée</option>
-      <option value="public">🌍 Publique (position approximative)</option>
-    </select>
-
-    <input id="photo" type="file" accept="image/*">
-    <div id="preview"></div>
-
-    <button type="submit">💾 Enregistrer l'observation</button>
-  </form>
-
-  <p id="obs-status"></p>
+<section class="card" id="catalogue">
+<p class="eyebrow">Étape 2 · Apprendre</p>
+<h2>📚 Catalogue des champignons</h2>
+<p class="lead">Consultez les espèces déjà enregistrées, leurs descriptions, leurs habitats et leurs avertissements.</p>
+<div class="catalogue-callout">
+<p><strong>Explorer les fiches disponibles</strong><br><span class="small">Les fiches en cours de vérification ne sont pas publiées.</span></p>
+<a class="button-link" href="./catalogue.html">Ouvrir le catalogue →</a>
+</div>
 </section>
 
-<section class="card">
-  <h2>Mes observations</h2>
-  <p id="mine-status"></p>
-  <div id="mine"></div>
+<section class="card" id="photo">
+<p class="eyebrow">Étape 3 · Photographier</p>
+<h2>📷 Photographier un champignon trouvé</h2>
+<p class="lead">Prenez une photo avec votre téléphone ou sélectionnez une image. Elle sera jointe à votre observation.</p>
+<div class="photo-box">
+<label for="photo"><strong>Photo du champignon</strong></label>
+<input id="photo" type="file" accept="image/*" capture="environment">
+<div id="preview" aria-live="polite"></div>
+<p class="small">Conseil : photographiez plusieurs angles (dessus, dessous, pied et base) sans arracher ni déplacer inutilement le spécimen.</p>
+</div>
+<div class="notice"><strong>Important :</strong> la photo sert à documenter votre découverte. Le site ne confirme pas automatiquement l’espèce et ne peut pas garantir une identification sûre. Ne consommez jamais un champignon sur la base d’une photo ou d’une application ; faites vérifier la récolte par un spécialiste compétent.</div>
 </section>
 
-<footer>
-  🍄 Champi de Demain — Observer la nature, apprendre et partager
-</footer>
-  
-  </main>
+<section class="card" id="localisation">
+<p class="eyebrow">Étape 4 · Enregistrer</p>
+<h2>📍 Localiser et enregistrer ma découverte</h2>
+<p class="lead">Choisissez un emplacement sur la carte ou utilisez le GPS. Puis enregistrez l’observation en privé ou demandez son partage public.</p>
+<button id="obs-geolocate" type="button">Utiliser ma position GPS</button>
+<div id="obs-location-map" aria-label="Carte pour choisir le lieu de l'observation"></div>
+<p id="obs-location-status" role="status">Cliquez sur la carte pour choisir un emplacement, ou utilisez le GPS.</p>
+<form id="observation-form">
+<label for="date">Date de l’observation</label><input id="date" type="date">
+<label for="place">Lieu (commune, forêt ou secteur ; facultatif)</label><input id="place" type="text" placeholder="Ex. : forêt près de Moissac">
+<input id="lat" type="hidden"><input id="lng" type="hidden">
+<label for="description">Description et remarques</label>
+<textarea id="description" placeholder="Décrivez le milieu, les arbres proches, plusieurs caractères observés…" rows="4"></textarea>
+<label for="visibility">Visibilité de l’observation</label>
+<select id="visibility"><option value="private">🔒 Privée — visible uniquement dans mon carnet</option><option value="public">🌍 Demande de partage public — après modération, position approximative</option></select>
+<p class="small">Une observation publique reste en attente de validation. La carte publique n’affiche pas les coordonnées GPS exactes.</p>
+<button type="submit">Enregistrer mon observation</button>
+</form>
+<p id="obs-status" role="status" aria-live="polite"></p>
+</section>
 
+<section class="card" id="mes-observations">
+<p class="eyebrow">Mon espace</p>
+<h2>📓 Mon carnet d’observations</h2>
+<p id="mine-status">Connectez-vous pour retrouver vos observations.</p>
+<div id="mine"></div>
+</section>
+
+<section class="card" id="cartes">
+<p class="eyebrow">Étape 5 · Explorer</p>
+<h2>🗺️ Cartes des découvertes</h2>
+<p class="lead">Consultez les observations publiques validées ou vos propres relevés géolocalisés.</p>
+<div class="map-actions">
+<button id="show-public-map" type="button">Carte communautaire</button>
+<button id="show-personal-map" type="button" class="secondary">Ma carte personnelle</button>
+</div>
+<div id="community-map" aria-label="Carte des découvertes"></div>
+<p id="community-map-status" role="status">Chargement de la carte…</p>
+</section>
+
+<section class="card" id="ressources">
+<p class="eyebrow">Pour aller plus loin</p>
+<h2>🌿 Régions, habitats et sécurité</h2>
+<p>Le développement des fiches régionales suivra cet ordre : Occitanie et grand Sud-Ouest de Bordeaux à Montpellier, puis les autres régions de France, enfin les pays européens.</p>
+<div class="notice"><strong>Règle de sécurité :</strong> la comestibilité ne se déduit jamais d’une seule caractéristique. En cas de suspicion d’intoxication, appelez immédiatement un centre antipoison ou le 15 / 112 en urgence.</div>
+<p><a href="./catalogue.html">Consulter le catalogue</a> · <a href="https://www.anses.fr/" target="_blank" rel="noopener noreferrer">ANSES</a> · <a href="https://inpn.mnhn.fr/" target="_blank" rel="noopener noreferrer">INPN / MNHN</a></p>
+</section>
+</main>
+<footer>🍄 Champi de Demain — Observer la nature, apprendre et partager</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 <script type="module">
 
 import { createClient } from
@@ -727,6 +615,5 @@ if (discoveriesMap) {
 }
 await import("./auth-observations.js");
 </script>
-
 </body>
 </html>
