@@ -27,6 +27,11 @@
     .tag.toxic,.tag.deadly{background:#fde4e1;color:#8c2119}
     .tag.unknown{background:#fff0d2;color:#76500d}
     .warning{margin-top:12px;padding:12px;border-radius:9px;background:#fff4dc;border-left:4px solid #c88b22}
+    .details{margin-top:14px;padding-top:10px;border-top:1px solid #e4e9e2}
+    .details h3{font-size:1rem;color:#193c2b;margin:10px 0 5px}
+    .compare{background:#f1f5f0;border-radius:10px;padding:10px;margin:8px 0}
+    .compare strong{display:block;color:#713026}
+    .field{margin:5px 0;font-size:.94rem}
     footer{text-align:center;background:#193c2b;color:#fff;padding:24px;margin-top:30px}
     a{color:inherit}
     @media(max-width:620px){main{padding:14px}.tools{grid-template-columns:1fr}}
@@ -47,7 +52,7 @@
     Ne consomme jamais un champignon identifié à partir d’un site, d’une photo ou d’une application. Une erreur peut être grave ou mortelle. Fais contrôler toute récolte par un pharmacien formé en mycologie ou une association mycologique compétente.
   </section>
   <h2>Fiches disponibles</h2>
-  <p>Seules les fiches validées et publiées apparaissent ici. Les fiches en préparation restent invisibles.</p>
+  <p>Seules les fiches validées et publiées apparaissent ici. Chaque fiche peut présenter des caractères d’observation et un encadré « ressemblances et risques de confusion ». Une ressemblance n’est jamais une identification.</p>
   <div class="tools">
     <input id="search" type="search" placeholder="Rechercher un nom…" aria-label="Rechercher une espèce">
     <select id="risk" aria-label="Filtrer par statut de sécurité">
@@ -98,6 +103,22 @@ function render(){
     const habitat=document.createElement("p"); habitat.textContent=s.habitat?"Habitat : "+s.habitat:"";
     card.append(title,latin,tag,desc,habitat);
     if(s.identification_warning){const warn=document.createElement("p");warn.className="warning";warn.textContent=s.identification_warning;card.append(warn);}
+    const m=s.morphology||{};
+    const details=document.createElement("section"); details.className="details";
+    const fieldLabels={cap:"Chapeau",underside:"Dessous du chapeau",stem:"Pied",base:"Base du pied",flesh:"Chair",hymenophore:"Surface fertile",smell:"Odeur",season:"Période indicative",size:"Taille",habitat:"Milieu"};
+    for(const [key,label] of Object.entries(fieldLabels)){
+      if(m[key]){const p=document.createElement("p");p.className="field";const b=document.createElement("strong");b.textContent=label+" : ";p.append(b,document.createTextNode(m[key]));details.append(p);}
+    }
+    if(Array.isArray(m.lookalikes)&&m.lookalikes.length){
+      const h=document.createElement("h3");h.textContent="☝️ Ressemblances et mises en garde";details.append(h);
+      for(const item of m.lookalikes){
+        const box=document.createElement("div");box.className="compare";
+        const name=document.createElement("strong");name.textContent="Risque de confusion : "+item.species+(item.risk?" — niveau "+item.risk:"");
+        const p=document.createElement("p");p.textContent=item.difference||"Différences à faire vérifier par un spécialiste.";
+        box.append(name,p);details.append(box);
+      }
+    }
+    if(details.childElementCount)card.append(details);
     catalogue.append(card);
   }
   status.textContent=rows.length+" fiche(s) affichée(s).";
@@ -106,7 +127,7 @@ search.addEventListener("input",render);
 risk.addEventListener("change",render);
 async function load(){
   const {data,error}=await supabase.from("mushrooms")
-    .select("scientific_name,common_names,description,habitat,edibility,identification_warning")
+    .select("scientific_name,common_names,description,habitat,edibility,identification_warning,morphology")
     .eq("status","published").order("scientific_name");
   if(error){status.textContent="Le catalogue est momentanément indisponible. Réessaie plus tard.";console.error(error);return;}
   species=data||[];
