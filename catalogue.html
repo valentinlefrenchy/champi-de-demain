@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Catalogue pédagogique des champignons de Champi de Demain. Fiches publiées après validation et rappels de sécurité.">
+  <meta name="theme-color" content="#193c2b">
+  <title>Catalogue des champignons | Champi de Demain</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f5f4ed;color:#243329;font-family:Arial,sans-serif;line-height:1.55}
+    header{background:#193c2b;color:#fff;padding:28px 18px;text-align:center}
+    header h1{margin:0;font-size:clamp(1.7rem,5vw,2.4rem)}
+    header p{margin:8px 0 0}
+    nav{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:14px;background:#fff}
+    nav a{color:#193c2b;font-weight:700;text-decoration:none;padding:8px 12px;border-radius:8px}
+    main{max-width:1000px;margin:auto;padding:20px}
+    .notice,.status{background:#fff;border-radius:14px;padding:16px;margin:16px 0}
+    .notice{border-left:5px solid #c88b22;background:#fff4dc}
+    .tools{display:grid;grid-template-columns:1fr 220px;gap:12px;margin:18px 0}
+    input,select{width:100%;padding:13px;border:1px solid #cbd5cb;border-radius:10px;font-size:16px;background:#fff}
+    #catalogue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+    article{background:#fff;border-radius:16px;padding:18px;box-shadow:0 4px 14px #0000000c}
+    article h2{margin:0 0 4px;color:#193c2b;font-size:1.25rem}
+    .latin{font-style:italic;color:#526a58;margin:0 0 12px}
+    .tag{display:inline-block;padding:4px 9px;border-radius:99px;font-size:.85rem;font-weight:700;background:#e8eee8;color:#284a35}
+    .tag.toxic,.tag.deadly{background:#fde4e1;color:#8c2119}
+    .tag.unknown{background:#fff0d2;color:#76500d}
+    .warning{margin-top:12px;padding:12px;border-radius:9px;background:#fff4dc;border-left:4px solid #c88b22}
+    footer{text-align:center;background:#193c2b;color:#fff;padding:24px;margin-top:30px}
+    a{color:inherit}
+    @media(max-width:620px){main{padding:14px}.tools{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>🍄 Catalogue des champignons</h1>
+  <p>Apprendre à observer, sans prendre de risque</p>
+</header>
+<nav aria-label="Navigation principale">
+  <a href="./index.html">Accueil</a>
+  <a href="./catalogue.html" aria-current="page">Catalogue</a>
+</nav>
+<main>
+  <section class="notice" aria-label="Avertissement de sécurité">
+    <strong>Attention : ce catalogue n’est pas un outil de validation de comestibilité.</strong>
+    Ne consomme jamais un champignon identifié à partir d’un site, d’une photo ou d’une application. Une erreur peut être grave ou mortelle. Fais contrôler toute récolte par un pharmacien formé en mycologie ou une association mycologique compétente.
+  </section>
+  <h2>Fiches disponibles</h2>
+  <p>Seules les fiches validées et publiées apparaissent ici. Les fiches en préparation restent invisibles.</p>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Rechercher un nom…" aria-label="Rechercher une espèce">
+    <select id="risk" aria-label="Filtrer par statut de sécurité">
+      <option value="all">Tous les statuts</option>
+      <option value="toxic">Toxique</option>
+      <option value="deadly">Mortel</option>
+      <option value="unknown">Comestibilité non confirmée</option>
+      <option value="edible">Comestibilité documentée</option>
+      <option value="inedible">Non comestible</option>
+    </select>
+  </div>
+  <p id="status" class="status" role="status" aria-live="polite">Chargement du catalogue…</p>
+  <section id="catalogue" aria-label="Fiches des champignons"></section>
+</main>
+<footer>🍄 Champi de Demain — Observer la nature, apprendre et partager</footer>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+const supabase = createClient(
+  "https://bydkbesdjrfcrsivmoru.supabase.co",
+  "sb_publishable_ohiW4Aeg0fNe0SaQu2FFkQ_anz2PoAO"
+);
+const status = document.getElementById("status");
+const catalogue = document.getElementById("catalogue");
+const search = document.getElementById("search");
+const risk = document.getElementById("risk");
+let species = [];
+const labels = {
+  toxic:"Toxique — ne pas consommer",
+  deadly:"Mortel — ne pas consommer",
+  unknown:"Comestibilité non confirmée",
+  edible:"Statut indiqué comme comestible — ne vaut pas identification",
+  inedible:"Non comestible"
+};
+function render(){
+  const q=search.value.trim().toLocaleLowerCase("fr");
+  const selected=risk.value;
+  const rows=species.filter(s=>{
+    const names=[s.scientific_name,...(s.common_names||[])].join(" ").toLocaleLowerCase("fr");
+    return names.includes(q)&&(selected==="all"||s.edibility===selected);
+  });
+  catalogue.replaceChildren();
+  for(const s of rows){
+    const card=document.createElement("article");
+    const title=document.createElement("h2"); title.textContent=(s.common_names||[]).join(" / ")||s.scientific_name;
+    const latin=document.createElement("p"); latin.className="latin"; latin.textContent=s.scientific_name;
+    const tag=document.createElement("span"); tag.className="tag "+s.edibility; tag.textContent=labels[s.edibility]||"Statut à vérifier";
+    const desc=document.createElement("p"); desc.textContent=s.description||"Description en cours de rédaction.";
+    const habitat=document.createElement("p"); habitat.textContent=s.habitat?"Habitat : "+s.habitat:"";
+    card.append(title,latin,tag,desc,habitat);
+    if(s.identification_warning){const warn=document.createElement("p");warn.className="warning";warn.textContent=s.identification_warning;card.append(warn);}
+    catalogue.append(card);
+  }
+  status.textContent=rows.length+" fiche(s) affichée(s).";
+}
+search.addEventListener("input",render);
+risk.addEventListener("change",render);
+async function load(){
+  const {data,error}=await supabase.from("mushrooms")
+    .select("scientific_name,common_names,description,habitat,edibility,identification_warning")
+    .eq("status","published").order("scientific_name");
+  if(error){status.textContent="Le catalogue est momentanément indisponible. Réessaie plus tard.";console.error(error);return;}
+  species=data||[];
+  render();
+  if(species.length===0) status.textContent="Aucune fiche n’a encore été validée pour publication. Le catalogue est en préparation.";
+}
+load();
+</script>
+</body>
+</html>
