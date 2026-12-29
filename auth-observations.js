@@ -260,16 +260,16 @@ async function uploadPhoto(file, userId) {
   return data.path;
 }
 
-async function uploadObservationPhotos(observationId, userId) {
+async function uploadObservationPhotos(observationId, userId, primaryPhotoPath) {
   const files = [
-    { file: photoInput?.files?.[0], view: "top" },
-    ...extraPhotoInputs.map(x => ({ file: x.input?.files?.[0], view: x.view }))
+    { file: photoInput?.files?.[0], view: "top", existingPath: primaryPhotoPath },
+    ...extraPhotoInputs.map(x => ({ file: x.input?.files?.[0], view: x.view, existingPath: null }))
   ].filter(x => x.file);
   for (const item of files) {
     if (!item.file.type.startsWith("image/") || item.file.size > 10 * 1024 * 1024) {
       throw new Error("Chaque photo doit être une image de moins de 10 Mo.");
     }
-    const path = await uploadPhoto(item.file, userId);
+    const path = item.existingPath || await uploadPhoto(item.file, userId);
     const { error } = await supabase.from("observation_photos").insert({
       observation_id: observationId,
       user_id: userId,
@@ -364,7 +364,7 @@ async function submitObservation(event) {
       throw error;
     }
 
-    await uploadObservationPhotos(savedObservation.id, user.id);
+    await uploadObservationPhotos(savedObservation.id, user.id, photoPath);
 
     showMessage(
       observationStatus,
