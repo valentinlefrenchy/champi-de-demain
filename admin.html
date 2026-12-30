@@ -48,7 +48,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const say = (id, message, type="") => { $(id).textContent=message; $(id).className="status "+type; };
 const loginPanel=$("login-panel"), adminApp=$("admin-app");
-let currentAdmin=null;
+let currentAdmin=null; let sourceOptions=[];
 
 $("login").addEventListener("click", async()=>{
   const email=$("email").value.trim(), password=$("password").value;
@@ -85,10 +85,12 @@ async function loadDashboard(){
   if(!currentAdmin)return;
   say("dashboard-status","Chargement des données…");
   $("pending-list").replaceChildren();$("draft-list").replaceChildren();
-  const [{data:observations,error:obsError},{data:species,error:speciesError}]=await Promise.all([
+  const [{data:observations,error:obsError},{data:species,error:speciesError},{data:sources,error:sourcesError}]=await Promise.all([
     supabase.from("observations").select("id,user_id,observation_date,description,visibility,status,approximate_location,photo_path,created_at").eq("status","pending").order("created_at",{ascending:true}).limit(100),
-    supabase.from("mushrooms").select("id,scientific_name,common_names,edibility,identification_warning,description,habitat,morphology,status").eq("status","draft").order("scientific_name").limit(200)
+    supabase.from("mushrooms").select("id,scientific_name,common_names,edibility,identification_warning,description,habitat,morphology,status").eq("status","draft").order("scientific_name").limit(200),
+    supabase.from("sources").select("id,title,organization,url").order("title").limit(300)
   ]);
+  sourceOptions=sourcesError?[]:(sources||[]);
   if(obsError)say("dashboard-status","Erreur observations : "+obsError.message,"error");
   else say("dashboard-status",(observations?.length||0)+" observation(s) en attente · "+(species?.length||0)+" fiche(s) en brouillon","success");
   if(!obsError){
@@ -98,6 +100,7 @@ async function loadDashboard(){
   if(speciesError){addText($("draft-list"),"p","Erreur catalogue : "+speciesError.message);}
   else if(!species?.length){addText($("draft-list"),"p","Aucune fiche en brouillon.");}
   else for(const item of species)renderSpecies(item);
+  if(sourcesError)say('dashboard-status','Sources indisponibles : '+sourcesError.message,'error');
 }
 async function renderObservation(obs){
   const card=document.createElement("article");card.className="card";
@@ -142,7 +145,25 @@ function renderSpecies(item){
   if(item.description)addText(card,"p",item.description);
   if(item.habitat)addText(card,"p","Habitat : "+item.habitat);
   const details=document.createElement("details");addText(details,"summary","Détails morphologiques à contrôler");const pre=document.createElement("pre");pre.textContent=JSON.stringify(item.morphology||{},null,2);details.appendChild(pre);card.appendChild(details);
-  addText(card,"small","Publication bloquée dans cet écran : la fiche doit d'abord être vérifiée par une personne compétente, avec ses sources et ses ressemblances dangereuses.");
+  addText(card,"small","Publication bloquée : la revue documente un avis, elle ne publie pas la fiche.");
+  const review=document.createElement("details");addText(review,"summary","Enregistrer une revue scientifique");
+  const role=document.createElement("select");role.setAttribute("aria-label","Qualification du réviseur");
+  [["mycologist","Mycologue"],["pharmacist","Pharmacien"],["toxicologist","Toxicologue"],["botanist","Botaniste"],["other_qualified","Autre personne qualifiée"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;role.appendChild(o);});
+  const qualification=document.createElement("input");qualification.placeholder="Qualification / organisme / référence vérifiable";
+  const scope=document.createElement("select");scope.setAttribute("aria-label","Périmètre de la revue");
+  [["taxonomy","Taxonomie"],["identification","Identification"],["lookalikes","Ressemblances dangereuses"],["toxicology","Toxicologie"],["distribution","Répartition"],["publication_readiness","Aptitude à publication"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;scope.appendChild(o);});
+  const decision=document.createElement("select");decision.setAttribute("aria-label","Décision");[["needs_revision","À corriger"],["approved","Avis favorable sur ce périmètre"],["rejected","Avis défavorable"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;decision.appendChild(o);});
+  const notes=document.createElement("textarea");notes.rows=3;notes.placeholder="Analyse, limites, corrections et justification (obligatoire)";
+  const sourceBox=document.createElement("div");addText(sourceBox,"p","Sources réellement consultées :");const sourceChecks=[];
+  sourceOptions.forEach(s=>{const label=document.createElement("label");label.style.display="block";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.id;cb.style.width="auto";label.append(cb,document.createTextNode(" "+s.title+" — "+(s.organization||"")));sourceBox.appendChild(label);sourceChecks.push(cb);});
+  const save=document.createElement("button");save.textContent="Enregistrer la revue";const result=document.createElement("p");result.className="status";
+  save.addEventListener("click",async()=>{if(!qualification.value.trim()||!notes.value.trim()){result.textContent="Qualification et analyse obligatoires.";result.className="status error";return;}save.disabled=true;
+    const {data:reviewRow,error}=await supabase.from("mushroom_reviews").insert({mushroom_id:item.id,reviewer_id:currentAdmin.id,reviewer_role:role.value,qualification_details:qualification.value.trim(),review_scope:scope.value,decision:decision.value,notes:notes.value.trim()}).select("id").single();
+    if(error){result.textContent="Erreur : "+error.message;result.className="status error";save.disabled=false;return;}
+    const selected=sourceChecks.filter(x=>x.checked).map(x=>({review_id:reviewRow.id,source_id:x.value}));
+    if(selected.length){const {error:linkError}=await supabase.from("mushroom_review_sources").insert(selected);if(linkError){result.textContent="Revue enregistrée, liaison des sources en échec : "+linkError.message;result.className="status error";save.disabled=false;return;}}
+    result.textContent="Revue enregistrée avec "+selected.length+" source(s). La fiche reste en brouillon.";result.className="status success";save.disabled=false;});
+  review.append(role,qualification,scope,decision,notes,sourceBox,save,result);card.appendChild(review);
   $("draft-list").appendChild(card);
 }
 supabase.auth.onAuthStateChange(()=>{});
