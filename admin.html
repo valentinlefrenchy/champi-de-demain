@@ -149,7 +149,7 @@ function renderSpecies(item){
   const review=document.createElement("details");addText(review,"summary","Enregistrer une revue scientifique");
   const role=document.createElement("select");role.setAttribute("aria-label","Qualification du réviseur");
   [["mycologist","Mycologue"],["pharmacist","Pharmacien"],["toxicologist","Toxicologue"],["botanist","Botaniste"],["other_qualified","Autre personne qualifiée"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;role.appendChild(o);});
-  const qualification=document.createElement("input");qualification.placeholder="Qualification / organisme / référence vérifiable";
+  const qualification=document.createElement("input");qualification.placeholder="Qualification déclarée, organisme et référence vérifiable";
   const scope=document.createElement("select");scope.setAttribute("aria-label","Périmètre de la revue");
   [["taxonomy","Taxonomie"],["identification","Identification"],["lookalikes","Ressemblances dangereuses"],["toxicology","Toxicologie"],["distribution","Répartition"],["publication_readiness","Aptitude à publication"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;scope.appendChild(o);});
   const decision=document.createElement("select");decision.setAttribute("aria-label","Décision");[["needs_revision","À corriger"],["approved","Avis favorable sur ce périmètre"],["rejected","Avis défavorable"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;decision.appendChild(o);});
@@ -157,11 +157,11 @@ function renderSpecies(item){
   const sourceBox=document.createElement("div");addText(sourceBox,"p","Sources réellement consultées :");const sourceChecks=[];
   sourceOptions.forEach(s=>{const label=document.createElement("label");label.style.display="block";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.id;cb.style.width="auto";label.append(cb,document.createTextNode(" "+s.title+" — "+(s.organization||"")));sourceBox.appendChild(label);sourceChecks.push(cb);});
   const save=document.createElement("button");save.textContent="Enregistrer la revue";const result=document.createElement("p");result.className="status";
-  save.addEventListener("click",async()=>{if(!qualification.value.trim()||!notes.value.trim()){result.textContent="Qualification et analyse obligatoires.";result.className="status error";return;}save.disabled=true;
+  save.addEventListener("click",async()=>{if(!qualification.value.trim()||!notes.value.trim()||!sourceChecks.some(x=>x.checked)){result.textContent="Qualification déclarée, analyse et au moins une source sont obligatoires.";result.className="status error";return;}save.disabled=true;
     const {data:reviewRow,error}=await supabase.from("mushroom_reviews").insert({mushroom_id:item.id,reviewer_id:currentAdmin.id,reviewer_role:role.value,qualification_details:qualification.value.trim(),review_scope:scope.value,decision:decision.value,notes:notes.value.trim()}).select("id").single();
     if(error){result.textContent="Erreur : "+error.message;result.className="status error";save.disabled=false;return;}
     const selected=sourceChecks.filter(x=>x.checked).map(x=>({review_id:reviewRow.id,source_id:x.value}));
-    if(selected.length){const {error:linkError}=await supabase.from("mushroom_review_sources").insert(selected);if(linkError){result.textContent="Revue enregistrée, liaison des sources en échec : "+linkError.message;result.className="status error";save.disabled=false;return;}}
+    const {error:linkError}=await supabase.from("mushroom_review_sources").insert(selected);if(linkError){await supabase.from("mushroom_reviews").delete().eq("id",reviewRow.id);result.textContent="Échec de liaison des sources ; revue annulée si la suppression a réussi : "+linkError.message;result.className="status error";save.disabled=false;return;}
     result.textContent="Revue enregistrée avec "+selected.length+" source(s). La fiche reste en brouillon.";result.className="status success";save.disabled=false;});
   review.append(role,qualification,scope,decision,notes,sourceBox,save,result);card.appendChild(review);
   $("draft-list").appendChild(card);
