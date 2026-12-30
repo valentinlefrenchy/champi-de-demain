@@ -5,6 +5,7 @@
 // ==========================================
 
 const supabase = window.supabaseClient;
+const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 if (!supabase) {
   console.error("Supabase client non disponible.");
@@ -218,8 +219,8 @@ function previewSelectedPhotos() {
   photoPreview.replaceChildren();
   const files = [photoInput?.files?.[0], ...extraPhotoInputs.map(x => x.input?.files?.[0])].filter(Boolean);
   for (const file of files) {
-    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
-      showMessage(observationStatus, "Chaque photo doit être une image de moins de 10 Mo.");
+    if (!ALLOWED_PHOTO_TYPES.has(file.type) || file.size > 10 * 1024 * 1024) {
+      showMessage(observationStatus, "Chaque photo doit être au format JPG, PNG ou WebP et peser moins de 10 Mo.");
       continue;
     }
     const image = document.createElement("img");
@@ -241,7 +242,8 @@ extraPhotoInputs.forEach(({input}) => input?.addEventListener("change", previewS
 async function uploadPhoto(file, userId) {
   if (!file) return null;
 
-  const extension = file.name.split(".").pop();
+  const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
+  if (!extension) throw new Error("Format photo non pris en charge. Utilisez JPG, PNG ou WebP.");
 
   const filename =
     `${userId}/${Date.now()}.${extension}`;
@@ -266,8 +268,8 @@ async function uploadObservationPhotos(observationId, userId, primaryPhotoPath) 
     ...extraPhotoInputs.map(x => ({ file: x.input?.files?.[0], view: x.view, existingPath: null }))
   ].filter(x => x.file);
   for (const item of files) {
-    if (!item.file.type.startsWith("image/") || item.file.size > 10 * 1024 * 1024) {
-      throw new Error("Chaque photo doit être une image de moins de 10 Mo.");
+    if (!ALLOWED_PHOTO_TYPES.has(item.file.type) || item.file.size > 10 * 1024 * 1024) {
+      throw new Error("Chaque photo doit être au format JPG, PNG ou WebP et peser moins de 10 Mo.");
     }
     const path = item.existingPath || await uploadPhoto(item.file, userId);
     const { error } = await supabase.from("observation_photos").insert({
