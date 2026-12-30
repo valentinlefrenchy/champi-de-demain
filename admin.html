@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#193c2b">
+<meta name="robots" content="noindex,nofollow">
+<title>Administration — Champi de Demain</title>
+<style>
+:root{--forest:#193c2b;--green:#285d40;--cream:#f5f4ed;--ink:#243329;--muted:#607064;--line:#dce4dc;--red:#9d3028;--amber:#fff3d8}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#193c2b,#326348);color:#fff;padding:24px 18px;text-align:center}header h1{margin:0}header p{margin:6px 0 0;color:#e5eee7}
+main{max-width:1050px;margin:auto;padding:18px}section{background:#fff;border:1px solid #e8ede8;border-radius:16px;padding:18px;margin:0 0 18px}
+h2,h3{color:var(--forest)}h2{margin:0 0 10px}.muted{color:var(--muted)}input,textarea{width:100%;padding:11px;border:1px solid #cbd6cb;border-radius:9px;font:inherit;margin:5px 0 12px}
+button,a.btn{display:inline-block;border:0;border-radius:9px;padding:10px 14px;background:var(--green);color:white;font:inherit;font-weight:650;text-decoration:none;cursor:pointer;margin:4px 5px 4px 0}
+button.secondary{background:#e8efe8;color:var(--forest)}button.danger{background:var(--red)}button:disabled{opacity:.55;cursor:wait}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.photos{display:flex;gap:10px;flex-wrap:wrap}.photos img{width:min(220px,100%);height:170px;object-fit:cover;border-radius:9px;border:1px solid var(--line)}
+.status{min-height:1.5em;color:var(--muted)}.error{color:var(--red)}.success{color:var(--green)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+small{color:var(--muted)}details{margin-top:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f9f6;padding:10px;border-radius:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Administration</h1><p>Modération des observations et revue du catalogue</p></header>
+<main>
+<section id="login-panel">
+<h2>Connexion administrateur</h2>
+<p class="muted">Réservé aux comptes dont le rôle Supabase est « admin ».</p>
+<label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="login">Se connecter</button><p id="login-status" class="status" role="status" aria-live="polite"></p>
+</section>
+<div id="admin-app" hidden>
+<section>
+<div class="row"><div><h2>Tableau de bord</h2><p id="admin-user" class="muted"></p></div><div style="text-align:right"><button id="refresh" class="secondary">Actualiser</button><button id="logout" class="secondary">Déconnexion</button></div></div>
+<p id="dashboard-status" class="status" role="status" aria-live="polite"></p>
+</section>
+<section><h2>Observations à modérer</h2><p class="muted">Les observations restent privées tant qu'elles ne sont pas approuvées. Vérifier le contenu et les photos avant toute approbation.</p><div id="pending-list"></div></section>
+<section><h2>Fiches espèces en brouillon</h2><p class="muted">Aucune fiche n'est publiée automatiquement. Une validation mycologique compétente est nécessaire avant publication, notamment pour les ressemblances dangereuses et les informations de comestibilité.</p><div id="draft-list"></div></section>
+</div>
+<p><a href="./">← Retour au site</a></p>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+const SUPABASE_URL = "https://bydkbesdjrfcrsivmoru.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ohiW4Aeg0fNe0SaQu2FFkQ_anz2PoAO";
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const say = (id, message, type="") => { $(id).textContent=message; $(id).className="status "+type; };
+const loginPanel=$("login-panel"), adminApp=$("admin-app");
+let currentAdmin=null;
+
+$("login").addEventListener("click", async()=>{
+  const email=$("email").value.trim(), password=$("password").value;
+  if(!email||!password){say("login-status","Renseignez l'adresse e-mail et le mot de passe.","error");return;}
+  $("login").disabled=true;say("login-status","Connexion…");
+  const {error}=await supabase.auth.signInWithPassword({email,password});
+  $("login").disabled=false;
+  if(error){say("login-status",error.message,"error");return;}
+  await initialize();
+});
+$("logout").addEventListener("click",async()=>{await supabase.auth.signOut();currentAdmin=null;adminApp.hidden=true;loginPanel.hidden=false;});
+$("refresh").addEventListener("click",loadDashboard);
+
+async function initialize(){
+  const {data:{user},error}=await supabase.auth.getUser();
+  if(error||!user){loginPanel.hidden=false;adminApp.hidden=true;return;}
+  const {data:profile,error:profileError}=await supabase.from("profiles").select("role,username").eq("id",user.id).single();
+  if(profileError||profile?.role!=="admin"){
+    await supabase.auth.signOut();say("login-status","Accès refusé : ce compte n'a pas le rôle administrateur.","error");return;
+  }
+  currentAdmin=user;loginPanel.hidden=true;adminApp.hidden=false;
+  $("admin-user").textContent="Connecté : "+(profile.username||user.email)+" · rôle administrateur";
+  await loadDashboard();
+}
+async function signedImage(path){
+  if(!path)return null;
+  const {data,error}=await supabase.storage.from("observation-photos").createSignedUrl(path,300);
+  return error?null:data?.signedUrl||null;
+}
+function addText(parent,tag,text){
+  const el=document.createElement(tag);el.textContent=text??"";parent.appendChild(el);return el;
+}
+async function loadDashboard(){
+  if(!currentAdmin)return;
+  say("dashboard-status","Chargement des données…");
+  $("pending-list").replaceChildren();$("draft-list").replaceChildren();
+  const [{data:observations,error:obsError},{data:species,error:speciesError}]=await Promise.all([
+    supabase.from("observations").select("id,user_id,observation_date,description,visibility,status,approximate_location,photo_path,created_at").eq("status","pending").order("created_at",{ascending:true}).limit(100),
+    supabase.from("mushrooms").select("id,scientific_name,common_names,edibility,identification_warning,description,habitat,morphology,status").eq("status","draft").order("scientific_name").limit(200)
+  ]);
+  if(obsError)say("dashboard-status","Erreur observations : "+obsError.message,"error");
+  else say("dashboard-status",(observations?.length||0)+" observation(s) en attente · "+(species?.length||0)+" fiche(s) en brouillon","success");
+  if(!obsError){
+    if(!observations?.length)addText($("pending-list"),"p","Aucune observation en attente.");
+    for(const obs of observations||[])await renderObservation(obs);
+  }
+  if(speciesError){addText($("draft-list"),"p","Erreur catalogue : "+speciesError.message);}
+  else if(!species?.length){addText($("draft-list"),"p","Aucune fiche en brouillon.");}
+  else for(const item of species)renderSpecies(item);
+}
+async function renderObservation(obs){
+  const card=document.createElement("article");card.className="card";
+  addText(card,"h3","Observation · "+new Date(obs.observation_date||obs.created_at).toLocaleDateString("fr-FR"));
+  addText(card,"p","Visibilité demandée : "+(obs.visibility==="public"?"publique":"privée"));
+  if(obs.approximate_location)addText(card,"p","Lieu déclaré : "+obs.approximate_location);
+  if(obs.description)addText(card,"p",obs.description);
+  const photos=document.createElement("div");photos.className="photos";
+  const paths=[];
+  if(obs.photo_path)paths.push({path:obs.photo_path,label:"Photo principale"});
+  const {data:photoRows,error:photoError}=await supabase.from("observation_photos").select("photo_path,view_type").eq("observation_id",obs.id);
+  if(photoError)addText(card,"p","Métadonnées photos indisponibles : "+photoError.message);
+  for(const p of photoRows||[])if(!paths.some(x=>x.path===p.photo_path))paths.push({path:p.photo_path,label:p.view_type});
+  for(const p of paths){
+    const url=await signedImage(p.path);
+    if(url){const figure=document.createElement("figure");const img=document.createElement("img");img.src=url;img.alt=p.label;figure.appendChild(img);addText(figure,"figcaption",p.label);photos.appendChild(figure);}
+  }
+  if(paths.length)card.appendChild(photos);
+  const note=document.createElement("textarea");note.rows=2;note.placeholder="Note de modération (facultative pour approuver, obligatoire pour refuser)";
+  card.appendChild(note);
+  const actions=document.createElement("div");actions.className="row";
+  const approve=document.createElement("button");approve.textContent="Approuver";approve.addEventListener("click",()=>moderate(obs.id,"approved",note.value,approve,card));
+  const reject=document.createElement("button");reject.textContent="Refuser";reject.className="danger";reject.addEventListener("click",()=>moderate(obs.id,"rejected",note.value,reject,card));
+  actions.append(approve,reject);card.appendChild(actions);$("pending-list").appendChild(card);
+}
+async function moderate(id,status,note,button,card){
+  if(status==="rejected"&&!note.trim()){alert("Indiquez le motif du refus.");return;}
+  const prompt=status==="approved"?"Confirmer l'approbation de cette observation ?":"Confirmer le refus de cette observation ?";
+  if(!confirm(prompt))return;
+  button.disabled=true;
+  const {error}=await supabase.from("observations").update({status,moderation_note:note.trim()||null,moderated_at:new Date().toISOString()}).eq("id",id).eq("status","pending");
+  if(error){button.disabled=false;addText(card,"p","Erreur : "+error.message);return;}
+  card.remove();
+  say("dashboard-status","Observation "+(status==="approved"?"approuvée":"refusée")+".","success");
+}
+function renderSpecies(item){
+  const card=document.createElement("article");card.className="card";
+  addText(card,"h3",item.scientific_name);
+  addText(card,"p",(item.common_names||[]).join(" · ")||"Nom commun non renseigné");
+  addText(card,"p","Comestibilité : "+item.edibility+" · Statut : brouillon");
+  if(item.identification_warning)addText(card,"p","Avertissement : "+item.identification_warning);
+  if(item.description)addText(card,"p",item.description);
+  if(item.habitat)addText(card,"p","Habitat : "+item.habitat);
+  const details=document.createElement("details");addText(details,"summary","Détails morphologiques à contrôler");const pre=document.createElement("pre");pre.textContent=JSON.stringify(item.morphology||{},null,2);details.appendChild(pre);card.appendChild(details);
+  addText(card,"small","Publication bloquée dans cet écran : la fiche doit d'abord être vérifiée par une personne compétente, avec ses sources et ses ressemblances dangereuses.");
+  $("draft-list").appendChild(card);
+}
+supabase.auth.onAuthStateChange(()=>{});
+initialize();
+</script>
+</body>
+</html>
