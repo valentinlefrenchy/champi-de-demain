@@ -100,11 +100,11 @@ footer a{color:#fff}
 <p class="lead">Prenez une photo avec votre téléphone ou sélectionnez une image. Elle sera jointe à votre observation.</p>
 <div class="photo-box">
 <label for="photo"><strong>1. Vue générale / chapeau</strong></label>
-<input id="photo" type="file" accept="image/*" capture="environment">
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
 <label for="photo-under"><strong>2. Dessous du chapeau</strong></label>
-<input id="photo-under" type="file" accept="image/*" capture="environment">
+<input id="photo-under" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
 <label for="photo-base"><strong>3. Pied et base</strong></label>
-<input id="photo-base" type="file" accept="image/*" capture="environment">
+<input id="photo-base" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
 <div id="preview" aria-live="polite"></div>
 <p class="small">Trois vues sont recommandées : dessus, dessous du chapeau, pied et base. Ne détruisez pas le spécimen pour le photographier.</p>
 <div class="notice"><strong>Ne mangez jamais un champignon parce qu'une photo ou une application semble l'avoir reconnu.</strong> Une erreur d'identification peut provoquer une intoxication grave ou mortelle. La comestibilité doit être confirmée par un spécialiste compétent, spécimen complet à l'appui.</div>
@@ -113,23 +113,23 @@ footer a{color:#fff}
 </section>
 
 <section class="card" id="identification">
-<p class="eyebrow">Étape 3 bis · Clé d’observation guidée</p>
+<p class="eyebrow">Étape 4 · Clé d’observation guidée</p>
 <h2>🔎 Aide à l’identification par questions</h2>
 <p class="lead">Répondez uniquement à ce que vous observez. Vous pouvez choisir « Je ne sais pas ». Ces réponses servent à préparer une piste de détermination, pas à certifier une espèce.</p>
 <div class="notice"><strong>Rappel sécurité :</strong> ne goûtez jamais un champignon pour l'identifier. Une confusion peut être grave ou mortelle. Aucune réponse, photo ou proposition de cette aide ne permet de déclarer un champignon comestible. Ne le consommez pas sans contrôle direct par un spécialiste compétent.</div>
-<label for="shape">Quelle est sa forme générale ?</label>
+<label for="id-shape">Quelle est sa forme générale ?</label>
 <select id="id-shape"><option value="unknown">Je ne sais pas</option><option value="cap_stem">Chapeau et pied</option><option value="shelf">En console / éventail sur le bois</option><option value="cup">En coupe / coupe ouverte</option><option value="coral">Ramifié / corail</option><option value="ball">Sphère / boule</option><option value="other">Autre forme</option></select>
-<label for="underside">Que voyez-vous sous le chapeau ?</label>
+<label for="id-underside">Que voyez-vous sous le chapeau ?</label>
 <select id="id-underside"><option value="unknown">Je ne sais pas / pas visible</option><option value="gills">Lamelles</option><option value="pores">Pores / tubes (aspect éponge)</option><option value="folds">Plis épais et ramifiés</option><option value="teeth">Aiguillons / petites dents</option><option value="smooth">Surface lisse</option><option value="other">Autre</option></select>
-<label for="ring">Y a-t-il un anneau sur le pied ?</label>
+<label for="id-ring">Y a-t-il un anneau sur le pied ?</label>
 <select id="id-ring"><option value="unknown">Je ne sais pas / absent ou non visible</option><option value="yes">Oui, un anneau visible</option><option value="no">Non, aucun anneau visible</option></select>
-<label for="volva">La base du pied présente-t-elle une volve ou une enveloppe en sac ?</label>
+<label for="id-volva">La base du pied présente-t-elle une volve ou une enveloppe en sac ?</label>
 <select id="id-volva"><option value="unknown">Je ne sais pas / base non visible</option><option value="yes">Oui</option><option value="no">Non</option></select>
-<label for="wood">Sur quel support pousse-t-il ?</label>
+<label for="id-wood">Sur quel support pousse-t-il ?</label>
 <select id="id-wood"><option value="unknown">Je ne sais pas</option><option value="soil">Sol / litière forestière</option><option value="wood">Bois mort / souche</option><option value="living">Tronc ou arbre vivant</option><option value="grass">Prairie / pelouse</option><option value="other">Autre milieu</option></select>
-<label for="trees">Quels arbres sont proches ?</label>
+<label for="id-trees">Quels arbres sont proches ?</label>
 <select id="id-trees"><option value="unknown">Je ne sais pas</option><option value="oak">Chênes</option><option value="beech">Hêtres</option><option value="pine">Pins</option><option value="spruce">Épicéas / sapins</option><option value="birch">Bouleaux</option><option value="mixed">Forêt mixte</option><option value="none">Pas d’arbre proche</option></select>
-<label for="smell">Odeur (sans goûter et sans inhaler profondément)</label>
+<label for="id-smell">Odeur (sans goûter et sans inhaler profondément)</label>
 <select id="id-smell"><option value="unknown">Je ne sais pas / pas d’odeur remarquée</option><option value="mild">Faible / neutre</option><option value="fruity">Fruitée</option><option value="flour">Farine</option><option value="anise">Anisée</option><option value="unpleasant">Désagréable</option><option value="other">Autre</option></select>
 <label for="id-notes">Autres observations (couleur, taille approximative, date…)</label>
 <textarea id="id-notes" rows="3" placeholder="Décrivez sans conclure sur l'espèce…"></textarea>
