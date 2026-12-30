@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Sitemap: https://valentinlefrenchy.github.io/champi-de-demain/sitemap.xml
