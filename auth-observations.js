@@ -241,45 +241,51 @@ extraPhotoInputs.forEach(({input}) => input?.addEventListener("change", previewS
 
 async function uploadPhoto(file, userId) {
   if (!file) return null;
-
   const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
   if (!extension) throw new Error("Format photo non pris en charge. Utilisez JPG, PNG ou WebP.");
 
-  const filename =
-    `${userId}/${Date.now()}.${extension}`;
-
+  const filename = `${userId}/${crypto.randomUUID()}.${extension}`;
   const { data, error } = await supabase.storage
     .from("observation-photos")
-    .upload(filename, file, {
-      cacheControl: "3600",
-      upsert: false
-    });
-
-  if (error) {
-    throw error;
-  }
-
+    .upload(filename, file, { cacheControl: "3600", upsert: false });
+  if (error) throw error;
   return data.path;
 }
 
-async function uploadObservationPhotos(observationId, userId, primaryPhotoPath) {
+async function uploadObservationPhotos(observationId, userId, primaryPhotoPath, uploadedPaths) {
   const files = [
     { file: photoInput?.files?.[0], view: "top", existingPath: primaryPhotoPath },
     ...extraPhotoInputs.map(x => ({ file: x.input?.files?.[0], view: x.view, existingPath: null }))
   ].filter(x => x.file);
+
+  const photoRows = [];
   for (const item of files) {
     if (!ALLOWED_PHOTO_TYPES.has(item.file.type) || item.file.size > 10 * 1024 * 1024) {
       throw new Error("Chaque photo doit être au format JPG, PNG ou WebP et peser moins de 10 Mo.");
     }
     const path = item.existingPath || await uploadPhoto(item.file, userId);
-    const { error } = await supabase.from("observation_photos").insert({
-      observation_id: observationId,
-      user_id: userId,
-      photo_path: path,
-      view_type: item.view
-    });
+    if (!item.existingPath) uploadedPaths.push(path);
+    photoRows.push({ observation_id: observationId, user_id: userId, photo_path: path, view_type: item.view });
+  }
+
+  if (photoRows.length) {
+    const { error } = await supabase.from("observation_photos").insert(photoRows);
     if (error) throw error;
   }
+}
+
+async function rollbackObservation(observationId, uploadedPaths, userId) {
+  const cleanupErrors = [];
+  if (observationId) {
+    const { error } = await supabase.from("observations").delete()
+      .eq("id", observationId).eq("user_id", userId);
+    if (error) cleanupErrors.push("suppression de l’observation : " + error.message);
+  }
+  if (uploadedPaths.length) {
+    const { error } = await supabase.storage.from("observation-photos").remove(uploadedPaths);
+    if (error) cleanupErrors.push("suppression des photos : " + error.message);
+  }
+  return cleanupErrors;
 }
 
 // ------------------------------------------
@@ -289,70 +295,63 @@ async function uploadObservationPhotos(observationId, userId, primaryPhotoPath) 
 async function submitObservation(event) {
   event?.preventDefault();
 
+  if (!supabase) {
+    showMessage(observationStatus, "Service indisponible. Réessayez plus tard.", "error");
+    return;
+  }
+
   const { data, error: userError } = await getCurrentUser();
-
   if (userError || !data.user) {
-    showMessage(
-      observationStatus,
-      "Vous devez être connecté pour publier une observation."
-    );
-
+    showMessage(observationStatus, "Vous devez être connecté pour enregistrer une observation.", "error");
     return;
   }
 
   const user = data.user;
+  const selectedPhotos = [photoInput?.files?.[0], ...extraPhotoInputs.map(x => x.input?.files?.[0])].filter(Boolean);
+  for (const file of selectedPhotos) {
+    if (!ALLOWED_PHOTO_TYPES.has(file.type) || file.size > 10 * 1024 * 1024) {
+      showMessage(observationStatus, "Chaque photo doit être au format JPG, PNG ou WebP et peser moins de 10 Mo.", "error");
+      return;
+    }
+  }
 
-  const observationDate =
-    dateInput?.value || new Date().toISOString().split("T")[0];
+  const observationDate = dateInput?.value || new Date().toISOString().split("T")[0];
+  const description = descriptionInput?.value.trim() || null;
+  const visibility = visibilityInput?.value || "private";
+  const approximateLocation = placeInput?.value.trim() || null;
+  const latitude = latitudeInput?.value ? Number(latitudeInput.value) : null;
+  const longitude = longitudeInput?.value ? Number(longitudeInput.value) : null;
 
-  const description =
-    descriptionInput?.value.trim() || null;
+  if ((latitude !== null && !Number.isFinite(latitude)) || (longitude !== null && !Number.isFinite(longitude))) {
+    showMessage(observationStatus, "Les coordonnées géographiques sont invalides.", "error");
+    return;
+  }
 
-  const visibility =
-    visibilityInput?.value || "private";
+  const mushroomId = speciesInput?.value || null;
+  const submitButton = observationForm?.querySelector('button[type="submit"]');
+  const uploadedPaths = [];
+  let savedObservationId = null;
 
-  const approximateLocation =
-    placeInput?.value.trim() || null;
-
-  const latitude =
-    latitudeInput?.value
-      ? Number(latitudeInput.value)
-      : null;
-
-  const longitude =
-    longitudeInput?.value
-      ? Number(longitudeInput.value)
-      : null;
-
-  const mushroomId =
-    speciesInput?.value || null;
-
-  const photo = photoInput?.files?.[0] || null;
-
-  showMessage(
-    observationStatus,
-    "Enregistrement de l'observation..."
-  );
+  if (submitButton) submitButton.disabled = true;
+  showMessage(observationStatus, "Enregistrement de l'observation et de ses photos…");
 
   try {
     let photoPath = null;
-
-    if (photo) {
-      photoPath = await uploadPhoto(photo, user.id);
+    const primaryPhoto = photoInput?.files?.[0] || null;
+    if (primaryPhoto) {
+      photoPath = await uploadPhoto(primaryPhoto, user.id);
+      uploadedPaths.push(photoPath);
     }
-
-    // Colonnes réellement présentes
-    // dans public.observations
 
     const observation = {
       user_id: user.id,
       mushroom_id: mushroomId,
       observation_date: observationDate,
-      description: description,
-      visibility: visibility,
+      description,
+      visibility,
       approximate_location: approximateLocation,
-      latitude: latitude,
-      longitude: longitude,
+      latitude,
+      longitude,
       photo_path: photoPath
     };
 
@@ -362,37 +361,25 @@ async function submitObservation(event) {
       .select("id")
       .single();
 
-    if (error) {
-      throw error;
-    }
+    if (error) throw error;
+    savedObservationId = savedObservation.id;
 
-    await uploadObservationPhotos(savedObservation.id, user.id, photoPath);
+    await uploadObservationPhotos(savedObservationId, user.id, photoPath, uploadedPaths);
 
-    showMessage(
-      observationStatus,
-      "Observation enregistrée avec succès !",
-      "success"
-    );
-
-    if (observationForm) {
-      observationForm.reset();
-    }
-
-    if (photoPreview) {
-      photoPreview.innerHTML = "";
-    }
-    extraPhotoInputs.forEach(({input}) => { if (input) input.value = ""; });
-
+    showMessage(observationStatus, "Observation et photos enregistrées avec succès !", "success");
+    observationForm?.reset();
+    if (photoPreview) photoPreview.replaceChildren();
     await loadMyObservations();
 
   } catch (error) {
-    console.error(error);
-
-    showMessage(
-      observationStatus,
-      "Erreur lors de l'enregistrement : " + error.message,
-      "error"
-    );
+    console.error("Échec de l’enregistrement de l’observation :", error);
+    const cleanupErrors = await rollbackObservation(savedObservationId, uploadedPaths, user.id);
+    const cleanupMessage = cleanupErrors.length
+      ? " Attention : le nettoyage automatique est incomplet (" + cleanupErrors.join(" ; ") + "). Contactez l’assistance."
+      : " Les fichiers temporaires ont été nettoyés ; vous pouvez réessayer.";
+    showMessage(observationStatus, "Enregistrement interrompu : " + error.message + "." + cleanupMessage, "error");
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
 }
 
