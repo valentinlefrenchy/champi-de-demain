@@ -140,7 +140,8 @@ function renderSpecies(item){
   const card=document.createElement("article");card.className="card";
   addText(card,"h3",item.scientific_name);
   addText(card,"p",(item.common_names||[]).join(" · ")||"Nom commun non renseigné");
-  addText(card,"p","Comestibilité : "+item.edibility+" · Statut : brouillon");
+  const edibilityLabels={edible:"Comestible (statut général documenté, identification indispensable)",inedible:"Non comestible",toxic:"Toxique — ne pas consommer",deadly:"Mortel — ne pas consommer",unknown:"Comestibilité non déterminée / à vérifier"};
+  addText(card,"p","Comestibilité : "+(edibilityLabels[item.edibility]||"Statut à vérifier")+" · Statut de fiche : brouillon");
   if(item.identification_warning)addText(card,"p","Avertissement : "+item.identification_warning);
   if(item.description)addText(card,"p",item.description);
   if(item.habitat)addText(card,"p","Habitat : "+item.habitat);
